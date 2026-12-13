@@ -4,6 +4,7 @@ From CodeCrafters.io build-your-own-interpreter (Python)
 """
 
 import sys
+import threading
 from .tokenizer import tokenize # pylint: disable=relative-beyond-top-level
 from .parser import Parser # pylint: disable=relative-beyond-top-level, deprecated-module
 from .ast_printer import AstPrinter # pylint: disable=relative-beyond-top-level
@@ -12,8 +13,37 @@ from .resolver import Resolver # pylint: disable=relative-beyond-top-level
 from .exceptions import LoxRuntimeError # pylint: disable=relative-beyond-top-level
 
 
+# Each Lox call nests several Python frames (call -> execute_block -> execute
+# -> evaluate ...), so Python's default limit of 1000 frames stopped Lox
+# recursion at about 150 calls deep. Run on a thread with a large stack and a
+# matching recursion limit instead.
+STACK_BYTES = 512 * 1024 * 1024
+RECURSION_LIMIT = 200_000
+
+
 def main():
-    """Main entry point for the interpreter."""
+    """Run the interpreter on a thread with room for deep Lox recursion."""
+    sys.setrecursionlimit(RECURSION_LIMIT)
+    threading.stack_size(STACK_BYTES)
+    exit_code = [0]
+
+    def target():
+        try:
+            run_command()
+        except SystemExit as e:
+            exit_code[0] = e.code
+        except RecursionError:
+            print("Stack overflow.", file=sys.stderr)
+            exit_code[0] = 70
+
+    worker = threading.Thread(target=target)
+    worker.start()
+    worker.join()
+    sys.exit(exit_code[0])
+
+
+def run_command():
+    """Tokenize, parse, evaluate or run the file named on the command line."""
     if len(sys.argv) < 3:
         print("Usage: ./your_program.sh <command> <filename>", file=sys.stderr)
         exit(1)
