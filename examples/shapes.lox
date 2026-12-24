@@ -1,0 +1,32 @@
+// Classes, inheritance, closures and recursion.
+class Shape {
+  init(name) { this.name = name; }
+  describe() { print this.name + " has area:"; print this.area(); }
+}
+
+class Square < Shape {
+  init(side) {
+    super.init("Square");
+    this.side = side;
+  }
+  area() { return this.side * this.side; }
+}
+
+Square(4).describe();
+
+fun counter() {
+  var count = 0;
+  fun next() { count = count + 1; return count; }
+  return next;
+}
+
+var next = counter();
+next();
+print next();
+
+fun fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+
+for (var i = 10; i <= 20; i = i + 5) print fib(i);

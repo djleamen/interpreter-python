@@ -21,9 +21,12 @@ class Parser:
         self.had_error = False
 
     def parse(self):
-        """Parse the tokens and return the expression."""
+        """Parse the tokens as a single expression and return it."""
         try:
-            return self.expression()
+            expr = self.expression()
+            if not self.is_at_end():
+                raise self.error(self.peek(), "Expect end of expression.")
+            return expr
         except ParseException:
             return None
 
@@ -31,23 +34,28 @@ class Parser:
         """Parse multiple statements and return a list."""
         statements = []
         while not self.is_at_end():
-            try:
-                stmt = self.declaration()
-                if stmt is not None:
-                    statements.append(stmt)
-            except ParseException:
-                self.synchronize()
+            statements.append(self.declaration())
         return statements
 
     def declaration(self):
-        """Parse a declaration."""
-        if self.match("CLASS"):
-            return self.class_declaration()
-        if self.match("FUN"):
-            return self.function("function")
-        if self.match("VAR"):
-            return self.var_declaration()
-        return self.statement()
+        """
+        Parse a declaration.
+
+        On a syntax error, skip to the next statement and return None. Recovering
+        here, rather than at the top level, keeps one error inside a block from
+        causing misleading errors in the rest of the block.
+        """
+        try:
+            if self.match("CLASS"):
+                return self.class_declaration()
+            if self.match("FUN"):
+                return self.function("function")
+            if self.match("VAR"):
+                return self.var_declaration()
+            return self.statement()
+        except ParseException:
+            self.synchronize()
+            return None
 
     def class_declaration(self):
         """Parse a class declaration."""
@@ -222,7 +230,11 @@ class Parser:
             self.advance()
 
     def error(self, token, message):
-        """Report an error at the given token."""
+        """
+        Report an error at the given token.
+
+        Returns an exception for the caller to raise if it cannot continue parsing.
+        """
         if token.type == "EOF":
             print(f"[line {token.line}] Error at end: {message}",
                   file=sys.stderr)
@@ -230,7 +242,7 @@ class Parser:
             print(
                 f"[line {token.line}] Error at '{token.lexeme}': {message}", file=sys.stderr)
         self.had_error = True
-        raise ParseException(message)
+        return ParseException(message)
 
     def expression(self):
         """Parse an expression."""
@@ -342,6 +354,9 @@ class Parser:
 
         if not self.check("RIGHT_PAREN"):
             while True:
+                if len(arguments) >= 255:
+                    self.error(
+                        self.peek(), "Can't have more than 255 arguments.")
                 arguments.append(self.expression())
                 if not self.match("COMMA"):
                     break
@@ -376,7 +391,7 @@ class Parser:
         if self.match("IDENTIFIER"):
             return Variable(self.previous())
 
-        self.error(self.peek(), "Expect expression.")
+        raise self.error(self.peek(), "Expect expression.")
 
     def match(self, *types):
         """Check if the current token matches any of the given types."""
@@ -414,4 +429,4 @@ class Parser:
         """Consume a token of the given type or raise an error."""
         if self.check(token_type):
             return self.advance()
-        self.error(self.peek(), message)
+        raise self.error(self.peek(), message)
