@@ -55,8 +55,12 @@ def run_command():
         print(f"Unknown command: {command}", file=sys.stderr)
         exit(1)
 
-    with open(filename, encoding="utf-8") as file:
-        file_contents = file.read()
+    try:
+        with open(filename, encoding="utf-8") as file:
+            file_contents = file.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Can't read {filename}: {e}", file=sys.stderr)
+        exit(66)
 
     if command == "tokenize":
         tokens, has_error = tokenize(file_contents)

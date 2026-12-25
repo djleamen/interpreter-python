@@ -4,6 +4,12 @@ import sys
 from .token import Token # pylint: disable=relative-beyond-top-level
 
 
+DIGITS = frozenset("0123456789")
+IDENTIFIER_START = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
+IDENTIFIER_CHARS = IDENTIFIER_START | DIGITS
+
+
 def tokenize(file_contents):
     """Tokenize the file contents and return list of tokens."""
     tokens = []
@@ -117,22 +123,22 @@ def tokenize(file_contents):
                 lexeme = file_contents[start:i]
                 literal = file_contents[start+1:i-1]
                 tokens.append(Token("STRING", lexeme, literal, string_line))
-        elif char.isdigit():
+        elif char in DIGITS:
             start = i
-            while i < len(file_contents) and file_contents[i].isdigit():
+            while i < len(file_contents) and file_contents[i] in DIGITS:
                 i += 1
 
-            if i < len(file_contents) and file_contents[i] == '.' and i + 1 < len(file_contents) and file_contents[i + 1].isdigit():
+            if i < len(file_contents) and file_contents[i] == '.' and i + 1 < len(file_contents) and file_contents[i + 1] in DIGITS:
                 i += 1  # consume the '.'
-                while i < len(file_contents) and file_contents[i].isdigit():
+                while i < len(file_contents) and file_contents[i] in DIGITS:
                     i += 1
 
             lexeme = file_contents[start:i]
             literal = float(lexeme)
             tokens.append(Token("NUMBER", lexeme, literal, line))
-        elif char.isalpha() or char == '_':
+        elif char in IDENTIFIER_START:
             start = i
-            while i < len(file_contents) and (file_contents[i].isalnum() or file_contents[i] == '_'):
+            while i < len(file_contents) and file_contents[i] in IDENTIFIER_CHARS:
                 i += 1
 
             lexeme = file_contents[start:i]

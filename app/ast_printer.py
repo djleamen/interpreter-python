@@ -1,6 +1,9 @@
 """AST Printer for the Lox interpreter."""
 
-from .expr import Literal, Binary, Unary, Grouping # pylint: disable=relative-beyond-top-level
+from .expr import (  # pylint: disable=relative-beyond-top-level
+    Literal, Binary, Unary, Grouping, Variable, Assign,
+    Logical, Call, Get, Set, This, Super
+)
 
 
 class AstPrinter:
@@ -17,13 +20,28 @@ class AstPrinter:
                 return str(expr.value)
             elif isinstance(expr.value, str):
                 return expr.value
-        elif isinstance(expr, Binary):
+        elif isinstance(expr, (Binary, Logical)):
             return self.parenthesize(expr.operator.lexeme, expr.left, expr.right)
         elif isinstance(expr, Unary):
             return self.parenthesize(expr.operator.lexeme, expr.right)
         elif isinstance(expr, Grouping):
             return self.parenthesize("group", expr.expression)
-        return ""
+        elif isinstance(expr, Variable):
+            return expr.name.lexeme
+        elif isinstance(expr, Assign):
+            return self.parenthesize(f"= {expr.name.lexeme}", expr.value)
+        elif isinstance(expr, Call):
+            return self.parenthesize("call", expr.callee, *expr.arguments)
+        elif isinstance(expr, Get):
+            return f"(. {self.print(expr.obj)} {expr.name.lexeme})"
+        elif isinstance(expr, Set):
+            target = f"(. {self.print(expr.obj)} {expr.name.lexeme})"
+            return f"(= {target} {self.print(expr.value)})"
+        elif isinstance(expr, This):
+            return "this"
+        elif isinstance(expr, Super):
+            return f"(super {expr.method.lexeme})"
+        raise TypeError(f"Unknown expression type: {type(expr).__name__}")
 
     def parenthesize(self, name, *exprs):
         """Helper method to parenthesize expressions."""
